@@ -1,0 +1,324 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FINAL PROJECT: OS Simulation Mini-Lab — Page Replacement Demo</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#60a5fa;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#07102a 0%,#031024 100%);color:#e6eef8;padding:24px}
+    .container{max-width:1100px;margin:0 auto}
+    header.card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 24px rgba(2,6,23,0.6);display:flex;gap:18px;align-items:center}
+    header h1{margin:0;font-size:18px}
+    .meta{font-size:13px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:18px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:16px;border-radius:10px}
+    label{display:block;font-weight:600;margin-bottom:6px}
+    input[type=text], input[type=number], select, textarea{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:8px}
+    button{background:var(--accent);color:#04263a;padding:8px 10px;border-radius:8px;border:none;font-weight:700;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .steps{margin-top:12px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:6px;border:1px solid rgba(255,255,255,0.03);text-align:center}
+    th{background:rgba(255,255,255,0.02)}
+    .result{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .pill{background:var(--glass);padding:10px;border-radius:8px;font-weight:700}
+    .notice{font-size:13px;color:var(--muted);margin-top:8px}
+    footer{margin-top:18px;text-align:right;color:var(--muted)}
+    .goodbye{display:block;margin-top:8px;padding:10px;border-radius:8px;background:#07263a;color:#bfe8ff}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card">
+      <div style="flex:1">
+        <h1>FINAL PROJECT: OS Simulation Mini-Lab — Page Replacement Demo</h1>
+        <div class="meta">Republic of the Philippines — CENTRAL LUZON STATE UNIVERSITY • COMSCI 2101 – OPERATING SYSTEMS</div>
+        <div class="meta" style="margin-top:8px">Group Members: <strong>Juan Dela Cruz, Maria Santos, Pedro Reyes, Ana Lopez</strong> | Group No.: <strong>7</strong> | Section: <strong>BSIT-3A</strong></div>
+      </div>
+      <div style="width:220px;text-align:right">
+        <div class="meta">Project Option: <strong>Page Replacement Algorithm Demo</strong></div>
+        <div class="meta">Implemented: <strong>FIFO</strong> and <strong>LRU</strong></div>
+      </div>
+    </header><div class="grid">
+  <div class="card">
+    <h3>1) Input</h3>
+    <div style="margin-top:8px">
+      <label for="algo">Choose algorithm</label>
+      <select id="algo">
+        <option value="FIFO">FIFO</option>
+        <option value="LRU">LRU</option>
+      </select>
+    </div>
+
+    <div style="margin-top:12px">
+      <label for="ref">Reference string (comma or space separated)</label>
+      <input id="ref" type="text" placeholder="e.g. 7, 0, 1, 2, 0, 3, 0, 4" value="7,0,1,2,0,3,0,4,2,3,0,3,2" />
+    </div>
+
+    <div style="margin-top:12px">
+      <label for="frames">Number of frames</label>
+      <input id="frames" type="number" min="1" value="3" />
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Before final results: Enter your group's <em>manual expected</em> values</label>
+      <div class="row">
+        <input id="expectedFaults" type="number" placeholder="Expected page faults" />
+        <input id="expectedHits" type="number" placeholder="Expected page hits" />
+        <button id="submitExpected">Submit Expected</button>
+      </div>
+      <div id="expectedNotice" class="notice">You must submit expected values to unlock the final calculation (requirement #6).</div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+      <button id="run">Run Simulation</button>
+      <button id="reset" class="secondary">Reset Inputs</button>
+      <button id="random" class="secondary">Load Example</button>
+    </div>
+
+    <div class="steps" id="controls" style="display:none">
+      <label>Step through execution</label>
+      <div class="row">
+        <button id="prevStep" class="secondary">◀ Prev</button>
+        <button id="nextStep" class="secondary">Next ▶</button>
+        <button id="play" class="secondary">Play</button>
+        <button id="pause" class="secondary">Pause</button>
+      </div>
+    </div>
+
+    <div id="finalActions" style="margin-top:12px;display:none">
+      <button id="viewFinal">View Final Calculation</button>
+      <button id="goodbyeBtn" class="secondary">End Program (Goodbye)</button>
+    </div>
+
+    <div id="message" class="notice"></div>
+  </div>
+
+  <div class="card">
+    <h3>2) Step-by-step Frame Table</h3>
+    <div id="tableWrap">
+      <div class="notice">No simulation run yet. Enter inputs and click <strong>Run Simulation</strong>.</div>
+    </div>
+
+    <div id="summary" style="margin-top:12px;display:none">
+      <h4>Summary</h4>
+      <div class="result">
+        <div class="pill">Page Faults: <span id="pfCount">0</span></div>
+        <div class="pill">Page Hits: <span id="phCount">0</span></div>
+        <div class="pill">Reference Length: <span id="refLen">0</span></div>
+      </div>
+      <div id="compare" class="notice" style="margin-top:8px"></div>
+    </div>
+
+    <div id="finalCalc" style="margin-top:12px;display:none">
+      <h4>Final Calculation</h4>
+      <div class="notice">Average values do not apply directly to page replacement; totals are shown.</div>
+      <table>
+        <tr><th>Metric</th><th>Value</th></tr>
+        <tr><td>Total Page Faults</td><td id="fcFaults">-</td></tr>
+        <tr><td>Total Page Hits</td><td id="fcHits">-</td></tr>
+        <tr><td>Fault Rate</td><td id="fcRate">-</td></tr>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  <div class="meta">When you're done, press <strong>End Program (Goodbye)</strong>.</div>
+  <div id="goodbyeMsg" class="goodbye" style="display:none">Goodbye! Thank you for using the Mini-OS Simulator.</div>
+</footer>
+
+  </div>  <script>
+    // Utility parsing
+    const $ = id => document.getElementById(id);
+    let state = {steps:[], current:0, playing:false, timer:null, expectedSubmitted:false};
+
+    function parseRef(str){
+      return str.split(/[ ,]+/).map(s=>s.trim()).filter(Boolean).map(Number);
+    }
+
+    function fifoSimulation(refs, frames){
+      const frameArr = Array(frames).fill(null);
+      const queue = []; // order of insertion
+      const steps = [];
+      let faults = 0, hits = 0;
+
+      refs.forEach((r, idx) => {
+        const step = {ref:r, before:frameArr.slice(), after:null, fault:false, info: ''};
+        if(frameArr.includes(r)){
+          hits++;
+          step.fault=false; step.info='Hit';
+        } else {
+          faults++; step.fault=true; step.info='Fault';
+          const emptyIdx = frameArr.indexOf(null);
+          if(emptyIdx !== -1){
+            frameArr[emptyIdx]=r; queue.push(emptyIdx);
+          } else {
+            // replace earliest (queue front)
+            const replaceIdx = queue.shift();
+            frameArr[replaceIdx]=r; queue.push(replaceIdx);
+          }
+        }
+        step.after=frameArr.slice();
+        steps.push(step);
+      });
+
+      return {steps, faults, hits};
+    }
+
+    function lruSimulation(refs, frames){
+      const frameArr = Array(frames).fill(null);
+      const lastUsed = new Map(); // value -> last index used
+      const steps = [];
+      let faults=0, hits=0;
+
+      refs.forEach((r, idx) => {
+        const step = {ref:r, before:frameArr.slice(), after:null, fault:false, info: ''};
+        if(frameArr.includes(r)){
+          hits++; step.fault=false; step.info='Hit';
+          lastUsed.set(r, idx);
+        } else {
+          faults++; step.fault=true; step.info='Fault';
+          const emptyIdx = frameArr.indexOf(null);
+          if(emptyIdx !== -1){
+            frameArr[emptyIdx]=r; lastUsed.set(r, idx);
+          } else {
+            // find least recently used
+            let lruVal=null, lruIdx=-1, lruTime=Infinity;
+            for(let i=0;i<frameArr.length;i++){
+              const val=frameArr[i];
+              const t = lastUsed.has(val)? lastUsed.get(val) : -Infinity;
+              // we want minimum recent time
+              if(t < lruTime){ lruTime = t; lruVal = val; lruIdx = i; }
+            }
+            // replace lruIdx
+            frameArr[lruIdx]=r;
+            lastUsed.delete(lruVal);
+            lastUsed.set(r, idx);
+          }
+        }
+        step.after=frameArr.slice();
+        steps.push(step);
+      });
+
+      return {steps, faults, hits};
+    }
+
+    function renderTable(steps, index){
+      const wrap = $('tableWrap');
+      if(steps.length===0){ wrap.innerHTML = '<div class="notice">No simulation run yet.</div>'; return; }
+      const headers = ['Step','Reference','Before','After','Status'];
+      let html = '<table><tr>' + headers.map(h=>`<th>${h}</th>`).join('') + '</tr>';
+      // show up to current index (or all as a compact summary?)—we will show all but highlight current
+      steps.forEach((s,i)=>{
+        const cls = i===index ? 'style="background:rgba(96,165,250,0.06)"' : '';
+        html += `<tr ${cls}><td>${i+1}</td><td>${s.ref}</td><td>${s.before.map(x=>x===null?'-':x).join(' | ')}</td><td>${s.after.map(x=>x===null?'-':x).join(' | ')}</td><td>${s.info}${s.fault? ' (page fault)':''}</td></tr>`;
+      });
+      html += '</table>';
+      wrap.innerHTML = html;
+    }
+
+    function updateSummary(faults,hits,refsLen){
+      $('pfCount').textContent = faults;
+      $('phCount').textContent = hits;
+      $('refLen').textContent = refsLen;
+      $('summary').style.display = 'block';
+    }
+
+    function unlockFinalIfExpected(){
+      if(state.expectedSubmitted){ $('finalActions').style.display='block'; }
+    }
+
+    // Event handlers
+    $('submitExpected').addEventListener('click', ()=>{
+      const f = Number($('expectedFaults').value);
+      const h = Number($('expectedHits').value);
+      if(Number.isInteger(f) && Number.isInteger(h) && (f>=0 && h>=0)){
+        state.manual = {faults:f,hits:h};
+        state.expectedSubmitted = true;
+        $('expectedNotice').textContent = 'Expected values submitted. You may now view the final calculation after running the simulation.';
+        unlockFinalIfExpected();
+      } else {
+        alert('Please enter valid integer expected faults and hits (>=0).');
+      }
+    });
+
+    $('run').addEventListener('click', ()=>{
+      const algo = $('algo').value;
+      let refs;
+      try { refs = parseRef($('ref').value); if(refs.length===0 || refs.some(isNaN)) throw 0; } catch(e){ alert('Invalid reference string — use numbers separated by commas or spaces.'); return; }
+      const frames = Number($('frames').value);
+      if(!Number.isInteger(frames) || frames<=0){ alert('Invalid number of frames'); return; }
+
+      let result;
+      if(algo==='FIFO') result = fifoSimulation(refs, frames);
+      else result = lruSimulation(refs, frames);
+
+      state.steps = result.steps;
+      state.current = 0;
+      state.result = result;
+      renderTable(state.steps, state.current);
+      updateSummary(result.faults,result.hits,refs.length);
+      $('message').textContent = `Simulation finished for ${algo}. Use the step controls to walk through each reference.`;
+      $('controls').style.display='block';
+      $('finalCalc').style.display='none';
+      unlockFinalIfExpected();
+      // show final actions only if expected was submitted
+    });
+
+    $('reset').addEventListener('click', ()=>{
+      $('ref').value=''; $('frames').value=1; $('message').textContent='Inputs reset.'; $('tableWrap').innerHTML = '<div class="notice">No simulation run yet.</div>';
+      $('summary').style.display='none'; $('finalActions').style.display='none'; $('controls').style.display='none'; $('finalCalc').style.display='none'; state={steps:[],current:0,playing:false,timer:null,expectedSubmitted:false}; $('expectedNotice').textContent='You must submit expected values to unlock the final calculation (requirement #6).';
+    });
+
+    $('random').addEventListener('click', ()=>{
+      $('ref').value='7,0,1,2,0,3,0,4,2,3,0,3,2'; $('frames').value=3; $('message').textContent='Loaded example reference string.';
+    });
+
+    $('prevStep').addEventListener('click', ()=>{
+      if(state.current>0) state.current--; renderTable(state.steps,state.current);
+    });
+    $('nextStep').addEventListener('click', ()=>{
+      if(state.current < state.steps.length-1) state.current++; renderTable(state.steps,state.current);
+    });
+
+    $('play').addEventListener('click', ()=>{
+      if(state.playing) return; state.playing=true; $('play').disabled=true; $('pause').disabled=false;
+      state.timer = setInterval(()=>{
+        if(state.current < state.steps.length-1){ state.current++; renderTable(state.steps,state.current); }
+        else { clearInterval(state.timer); state.playing=false; $('play').disabled=false; }
+      }, 700);
+    });
+    $('pause').addEventListener('click', ()=>{
+      state.playing=false; $('play').disabled=false; if(state.timer) clearInterval(state.timer);
+    });
+
+    $('viewFinal').addEventListener('click', ()=>{
+      if(!state.result){ alert('Run simulation first'); return; }
+      if(!state.expectedSubmitted){ alert('Submit expected manual results first'); return; }
+      const faults = state.result.faults, hits = state.result.hits;
+      $('fcFaults').textContent = faults; $('fcHits').textContent = hits;
+      $('fcRate').textContent = (faults / (faults + hits)).toFixed(3);
+      $('finalCalc').style.display='block';
+      // compare manual vs computed
+      const manual = state.manual || {faults:null,hits:null};
+      if(manual.faults !== null){
+        const cmp = (manual.faults === faults && manual.hits === hits) ? 'MATCH — your manual calculation matches the program.' : `DIFFER — your manual expected (faults:${manual.faults}, hits:${manual.hits}) vs program (faults:${faults}, hits:${hits}).`;
+        $('compare').textContent = cmp;
+      }
+    });
+
+    $('goodbyeBtn').addEventListener('click', ()=>{
+      $('goodbyeMsg').style.display='block'; window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+    });
+
+    // Initialize
+    renderTable([],0);
+  </script></body>
+</html>
